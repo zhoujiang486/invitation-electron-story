@@ -1,0 +1,13 @@
+resources/
+node_modules/
+*.asar
+*.exe
+locales/
+*.dll
+*.pak
+*.dat
+*.bin
+*.json
+!app-editable/package.json
+LICENSE.electron.txt
+LICENSES.chromium.html

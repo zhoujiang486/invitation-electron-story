@@ -1,0 +1,14 @@
+{
+  "name": "invitation",
+  "version": "1.0.0",
+  "description": "恐怖无限流视觉文字小说游戏",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "43.2.0"
+  }
+}

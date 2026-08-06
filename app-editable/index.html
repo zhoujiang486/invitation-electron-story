@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>邀请函</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        body { background: #0a0a0a; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        #game-container { width: 960px; max-width: 98vw; height: 680px; max-height: 96vh; background: #1a1a1a; border-radius: 0; box-shadow: 0 0 80px rgba(0,0,0,0.9); position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.03); }
+        #scene-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; transition: background-color 1.2s ease; pointer-events: none; background-color: #1a1a1a; }
+        #status-bar { position: absolute; top: 24px; right: 24px; z-index: 3; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.04); padding: 12px 18px; border-radius: 0; min-width: 120px; display: flex; flex-direction: column; gap: 4px; color: #aaa; font-size: 12px; letter-spacing: 0.3px; box-shadow: 0 4px 24px rgba(0,0,0,0.3); }
+        .status-row { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .status-row:last-child { border-bottom: none; }
+        .status-label { color: #777; font-weight: 300; margin-right: 16px; }
+        .status-value { color: #eee; font-weight: 300; }
+        .status-value.sanity-low { color: #cc6666; }
+        .status-value.sanity-high { color: #66aacc; }
+        #inventory-btn { position: absolute; bottom: 24px; right: 24px; z-index: 3; background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.04); color: #aaa; padding: 10px 18px; font-size: 12px; cursor: pointer; transition: all 0.25s; letter-spacing: 0.5px; border-radius: 0; }
+        #inventory-btn:hover { background: rgba(255,255,255,0.05); color: #eee; border-color: rgba(255,255,255,0.08); }
+        #inventory-panel { position: absolute; bottom: 72px; right: 24px; width: 200px; background: rgba(0,0,0,0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.04); padding: 14px 16px; z-index: 4; display: none; border-radius: 0; }
+        #inventory-panel h3 { color: #888; font-size: 11px; letter-spacing: 1px; font-weight: 300; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 8px; margin-bottom: 10px; }
+        #inventory-items { display: flex; flex-direction: column; gap: 6px; }
+        .inventory-item { padding: 6px 10px; color: #bbb; font-size: 13px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.02); cursor: pointer; transition: all 0.2s; }
+        .inventory-item:hover { background: rgba(255,255,255,0.04); color: #eee; border-color: rgba(255,255,255,0.06); }
+        #inventory-empty { color: #555; font-size: 12px; font-style: italic; }
+        #location-name { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2; color: #888; font-size: 13px; letter-spacing: 2px; font-weight: 300; text-transform: uppercase; background: rgba(0,0,0,0.3); padding: 6px 24px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.02); }
+        #text-container { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); width: 85%; max-width: 700px; z-index: 1; padding: 0; }
+        #story-text { font-size: 17px; line-height: 1.8; color: #e0e0e0; font-weight: 300; letter-spacing: 0.3px; text-shadow: 0 2px 20px rgba(0,0,0,0.8); text-align: left; min-height: 80px; }
+        #story-text .reveal { animation: fadeIn 0.6s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        #choices { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+        .choice-btn { background: transparent; border: none; border-top: 1px solid rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.04); padding: 10px 4px; color: #999; font-size: 15px; font-weight: 300; cursor: pointer; transition: all 0.25s ease; text-align: left; letter-spacing: 0.3px; }
+        .choice-btn:hover { color: #eee; border-top-color: rgba(255,255,255,0.08); border-bottom-color: rgba(255,255,255,0.08); padding-left: 8px; }
+        .choice-btn:active { opacity: 0.6; }
+        @media (max-width: 640px) { #game-container { height: 98vh; } #story-text { font-size: 15px; } .choice-btn { font-size: 14px; } #location-name { font-size: 11px; padding: 4px 16px; top: 12px; } #status-bar { top: 12px; right: 12px; padding: 8px 12px; font-size: 11px; min-width: 90px; } #inventory-btn { bottom: 12px; right: 12px; padding: 8px 14px; font-size: 11px; } #inventory-panel { right: 12px; bottom: 60px; width: 160px; } #text-container { width: 92%; bottom: 80px; } }
+
+        /* Scene composition */
+        #game-container { background: #121415; border-color: rgba(195, 177, 142, 0.16); }
+        #status-bar, #inventory-btn, #inventory-panel, #location-name { z-index: 5; }
+        #location-name { top: 18px; min-width: 150px; text-align: center; color: #d4c5a2; border-color: rgba(212, 197, 162, 0.16); }
+        #status-bar { border-color: rgba(212, 197, 162, 0.12); }
+        #text-container { bottom: 0; width: 100%; max-width: none; padding: 22px min(9%, 108px) 25px; background: rgba(8, 9, 10, 0.86); border-top: 1px solid rgba(212, 197, 162, 0.16); box-shadow: 0 -18px 42px rgba(0,0,0,0.44); z-index: 4; }
+        #story-text { max-width: 760px; min-height: 54px; max-height: 18vh; margin: 0 auto; overflow-y: auto; color: #ede9df; }
+        #choices { max-width: 760px; margin: 14px auto 0; max-height: 22vh; overflow-y: auto; padding-right: 5px; }
+        .choice-btn { padding: 11px 8px; color: #c0baad; border-color: rgba(212, 197, 162, 0.1); }
+        .choice-btn:hover { color: #fff5dc; border-color: rgba(224, 198, 133, 0.5); }
+        #map-btn { position: absolute; left: 24px; bottom: 24px; z-index: 5; width: 38px; height: 38px; border: 1px solid rgba(212, 197, 162, 0.2); background: rgba(0,0,0,0.52); color: #d9cfb9; cursor: pointer; font: 600 13px Georgia, serif; letter-spacing: 0; }
+        #map-btn:hover { color: #fff5dc; border-color: rgba(224, 198, 133, 0.6); }
+        #game-map { position: absolute; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 28px; background: rgba(4, 5, 6, 0.78); }
+        #game-map.is-open { display: flex; }
+        .map-card { position: relative; width: min(660px, 100%); min-height: 510px; padding: 26px 30px; overflow: hidden; background: #151311; border: 1px solid rgba(212, 197, 162, 0.32); box-shadow: 0 20px 70px rgba(0,0,0,0.65); }
+        .map-card h2 { color: #e4d5af; font-weight: 400; font-size: 16px; letter-spacing: 1px; }
+        #map-floor-label { margin-top: 5px; color: #8f8778; font-size: 11px; }
+        #map-close { position: absolute; top: 16px; right: 18px; width: 28px; height: 28px; border: 0; background: transparent; color: #c6bda9; cursor: pointer; font-size: 24px; line-height: 1; }
+        .map-layout { position: relative; height: 390px; margin-top: 14px; border: 1px solid rgba(212, 197, 162, 0.16); background: #0f1010; }
+        .map-layout[data-map-floor] { display: none; }
+        #game-map[data-floor='ground'] .map-layout[data-map-floor='ground'], #game-map[data-floor='thirteenth'] .map-layout[data-map-floor='thirteenth'] { display: block; }
+        .map-floor { position: absolute; display: flex; align-items: center; justify-content: center; padding: 5px; border: 1px solid rgba(212, 197, 162, 0.18); color: #6d675c; background: #171614; text-align: center; font-size: 11px; line-height: 1.3; transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+        .map-floor.is-visited { color: #d0c4aa; border-color: rgba(212, 197, 162, 0.46); background: #211e19; }
+        .map-floor.is-current { color: #fff0c6; border-color: #e3c478; background: #3b2d1c; box-shadow: inset 0 0 0 2px rgba(227, 196, 120, 0.12); }
+        .map-floor::after { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(255,255,255,0.025); pointer-events: none; }
+        .ground-exterior { left: 3%; bottom: 4%; width: 22%; height: 13%; }
+        .ground-lobby { left: 27%; bottom: 19%; width: 46%; height: 45%; }
+        .ground-frontDesk { right: 4%; bottom: 49%; width: 20%; height: 15%; }
+        .ground-leftSide { left: 7%; bottom: 29%; width: 17%; height: 28%; }
+        .ground-rightSide { right: 4%; bottom: 24%; width: 20%; height: 28%; }
+        .ground-elevator { left: 42%; top: 7%; width: 16%; height: 21%; }
+        .thirteenth-ring { position: absolute; left: 24%; top: 8%; width: 52%; height: 84%; border: 2px solid rgba(212, 197, 162, 0.28); border-radius: 50%; background: #151513; }
+        .thirteenth-ring::after { content: ''; position: absolute; left: 25%; top: 24%; width: 50%; height: 52%; border: 1px solid rgba(212, 197, 162, 0.18); border-radius: 50%; }
+        .thirteenth-hallway { left: 39%; top: 38%; width: 22%; height: 24%; border-radius: 50%; background: #211e19; z-index: 2; }
+        .thirteenth-elevator { left: 42%; top: 4%; width: 16%; height: 13%; z-index: 3; }
+        .thirteenth-odd { left: 8%; top: 20%; width: 19%; height: 14%; } .thirteenth-odd-2 { left: 4%; top: 43%; width: 22%; height: 14%; } .thirteenth-odd-3 { left: 12%; bottom: 16%; width: 21%; height: 14%; }
+        .thirteenth-even { right: 8%; top: 20%; width: 19%; height: 14%; } .thirteenth-even-2 { right: 4%; top: 43%; width: 22%; height: 14%; } .thirteenth-even-3 { right: 12%; bottom: 16%; width: 21%; height: 14%; }
+        .floor-side-label { position: absolute; top: 47%; color: #766e60; font-size: 10px; letter-spacing: 1px; } .floor-side-label.odd { left: 4%; } .floor-side-label.even { right: 4%; }
+        @media (max-width: 640px) { #text-container { padding: 17px 20px 19px; } #story-text { max-height: 21vh; } #choices { max-height: 25vh; } #map-btn { left: 12px; bottom: 12px; } .map-card { min-height: 455px; padding: 22px 16px; } .map-layout { height: 340px; } .map-floor { font-size: 10px; } }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="scene-bg"></div>
+        <div id="location-name">未知地点</div>
+        <div id="status-bar">
+            <div class="status-row"><span class="status-label">理智</span><span class="status-value" id="sanity-value">80</span></div>
+            <div class="status-row"><span class="status-label">生命</span><span class="status-value" id="health-value">100</span></div>
+            <div class="status-row"><span class="status-label">地点</span><span class="status-value" id="location-status">酒店外部</span></div>
+            <div class="status-row"><span class="status-label">探索进度</span><span class="status-value" id="progress-value">0/5</span></div>
+        </div>
+        <button id="inventory-btn" onclick="toggleInventory()">物品</button>
+        <div id="inventory-panel"><h3>物品</h3><div id="inventory-items"><div id="inventory-empty">空</div></div></div>
+
+        <button id="map-btn" type="button" onclick="toggleMap()" title="&#25171;&#24320;&#22320;&#22270;" aria-label="&#25171;&#24320;&#22320;&#22270;">M</button>
+        <div id="game-map" data-floor="ground" aria-hidden="true"><div class="map-card" role="dialog" aria-modal="true" aria-labelledby="map-title"><button id="map-close" type="button" onclick="toggleMap(false)" aria-label="&#20851;&#38381;">&times;</button><h2 id="map-title">&#37202;&#24215;&#24179;&#38754;&#22270;</h2><div id="map-floor-label">&#22823;&#22530;&#19968;&#23618;</div><div class="map-layout" data-map-floor="ground"><div class="map-floor ground-exterior" data-map-location="exterior">&#20837;&#21475;&#19982;&#38376;&#24266;</div><div class="map-floor ground-lobby" data-map-location="lobby">&#22823;&#22530;</div><div class="map-floor ground-frontDesk" data-map-location="frontDesk">&#21069;&#21488;</div><div class="map-floor ground-leftSide" data-map-location="leftSide">&#30005;&#26799;&#21306;</div><div class="map-floor ground-rightSide" data-map-location="rightSide">&#20241;&#24687;&#21306;</div><div class="map-floor ground-elevator" data-map-location="elevator">&#30005;&#26799;&#65288;&#19978;&#27004;&#65289;</div></div><div class="map-layout" data-map-floor="thirteenth"><div class="thirteenth-ring"></div><div class="map-floor thirteenth-hallway" data-map-location="hallway">&#20013;&#24515;&#29615;&#24266;</div><div class="map-floor thirteenth-elevator" data-map-location="elevator">&#30005;&#26799;</div><div class="map-floor thirteenth-odd" data-map-room="1303">1303</div><div class="map-floor thirteenth-odd-2" data-map-room="1301">1301</div><div class="map-floor thirteenth-odd-3" data-map-room="1305">1305</div><div class="map-floor thirteenth-even" data-map-room="1302">1302</div><div class="map-floor thirteenth-even-2" data-map-room="1304">1304</div><div class="map-floor thirteenth-even-3" data-map-room="1306">1306</div><span class="floor-side-label odd">&#21333;&#21495;&#25151;&#38388;</span><span class="floor-side-label even">&#21452;&#21495;&#25151;&#38388;</span><div class="map-floor thirteenth-room-target" data-map-location="room">1301&#30446;&#26631;</div></div></div></div>
+        <div id="text-container"><div id="story-text">加载中...</div><div id="choices"></div></div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  游戏状态
+        // ============================================================
+        const gameState = {
+            hasInvitation: true,
+            hasKeycard: false,
+            hasKeycard1302: false,
+            currentLocation: "exterior",
+            sanity: 80,
+            maxSanity: 80,
+            health: 100,
+            maxHealth: 100,
+            exploredAreas: {
+                frontDesk: false,
+                leftSide: false,
+                rightSide: false
+            },
+            coupleAppeared: false,
+            talkedToYoungWoman: false,
+            talkedToCouple: false,
+            followedRope: false,
+            observedCouple: false,
+            observedSculpture: false,
+            inventory: []
+        };
+
+        // ============================================================
+        //  重置游戏
+        // ============================================================
+        const visitedLocations = new Set(['exterior']);
+        const appliedNodeEffects = new Set();
+
+        function resetGame() {
+            gameState.hasInvitation = true;
+            gameState.hasKeycard = false;
+            gameState.hasKeycard1302 = false;
+            gameState.currentLocation = "exterior";
+            gameState.sanity = 80;
+            gameState.maxSanity = 80;
+            gameState.health = 100;
+            gameState.maxHealth = 100;
+            gameState.exploredAreas = { frontDesk: false, leftSide: false, rightSide: false };
+            gameState.coupleAppeared = false;
+            gameState.talkedToYoungWoman = false;
+            gameState.talkedToCouple = false;
+            gameState.followedRope = false;
+            gameState.observedCouple = false;
+            gameState.observedSculpture = false;
+            gameState.inventory = [];
+            visitedLocations.clear();
+            visitedLocations.add("exterior");
+            appliedNodeEffects.clear();
+            updateStatusUI();
+            updateInventoryUI();
+            updateLocationUI("exterior");
+            updateProgressUI();
+        }
+
+        // ============================================================
+        //  工具函数
+        // ============================================================
+        const locationNames = {
+            exterior: "酒店外部",
+            lobby: "大堂",
+            frontDesk: "前台",
+            leftSide: "电梯区",
+            rightSide: "休息区",
+            elevator: "电梯",
+            hallway: "走廊",
+            room: "1301房间"
+        };
+        const sceneColors = {
+            exterior: '#2a2a2a',
+            lobby: '#2c1a1a',
+            frontDesk: '#2a1818',
+            leftSide: '#241a1a',
+            rightSide: '#261a1a',
+            elevator: '#1a1a2a',
+            hallway: '#2a1218',
+            room: '#3a1a1a'
+        };
+        const items = {
+            invitation: { id: "invitation", name: "邀请函", description: "一张神秘的邀请函" },
+            keycard1301: { id: "keycard1301", name: "1301房卡", description: "1301房间的黑色房卡" },
+            keycard1302: { id: "keycard1302", name: "1302房卡", description: "1302房间的黑色房卡" }
+        };
+
+        function decreaseSanity(amount) {
+            gameState.sanity = Math.max(0, gameState.sanity - amount);
+            updateStatusUI();
+        }
+        function increaseSanity(amount) {
+            gameState.sanity = Math.min(gameState.maxSanity, gameState.sanity + amount);
+            updateStatusUI();
+        }
+        function decreaseHealth(amount) {
+            gameState.health = Math.max(0, gameState.health - amount);
+            updateStatusUI();
+        }
+
+        function addItem(itemId) {
+            if (!gameState.inventory.includes(itemId)) {
+                gameState.inventory.push(itemId);
+                if (itemId === "keycard1301") gameState.hasKeycard = true;
+                if (itemId === "keycard1302") gameState.hasKeycard1302 = true;
+                updateInventoryUI();
+            }
+        }
+        function removeItem(itemId) {
+            const idx = gameState.inventory.indexOf(itemId);
+            if (idx > -1) {
+                gameState.inventory.splice(idx, 1);
+                if (itemId === "keycard1301") gameState.hasKeycard = false;
+                if (itemId === "keycard1302") gameState.hasKeycard1302 = false;
+                updateInventoryUI();
+            }
+        }
+
+        // 计算探索进度
+        function getExplorationProgress() {
+            let count = 0;
+            if (gameState.exploredAreas.frontDesk) count++;
+            if (gameState.exploredAreas.leftSide) count++;
+            if (gameState.exploredAreas.rightSide) count++;
+            if (gameState.observedCouple) count++;
+            if (gameState.observedSculpture) count++;
+            return count;
+        }
+        function isCoupleRouteReady() {
+            return gameState.talkedToCouple;
+        }
+
+        function checkAllAreasExplored() {
+            return getExplorationProgress() === 5;
+        }
+
+        function updateStatusUI() {
+            document.getElementById('sanity-value').textContent = gameState.sanity;
+            document.getElementById('health-value').textContent = gameState.health;
+            document.getElementById('location-status').textContent = locationNames[gameState.currentLocation] || '未知';
+            const sanityEl = document.getElementById('sanity-value');
+            sanityEl.className = 'status-value' + (gameState.sanity < 30 ? ' sanity-low' : ' sanity-high');
+            updateProgressUI();
+        }
+
+        function updateProgressUI() {
+            const progress = getExplorationProgress();
+            document.getElementById('progress-value').textContent = progress + '/5';
+        }
+
+        function updateInventoryUI() {
+            const container = document.getElementById('inventory-items');
+            container.innerHTML = '';
+            if (gameState.inventory.length === 0) {
+                container.innerHTML = '<div id="inventory-empty">空</div>';
+                return;
+            }
+            gameState.inventory.forEach(id => {
+                const item = items[id];
+                if (!item) return;
+                const div = document.createElement('div');
+                div.className = 'inventory-item';
+                div.textContent = item.name;
+                div.title = item.description;
+                container.appendChild(div);
+            });
+        }
+
+        function toggleInventory() {
+            const panel = document.getElementById('inventory-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function updateSceneColor(location) {
+            document.getElementById('scene-bg').style.backgroundColor = sceneColors[location] || '#1a1a1a';
+        }
+
+        function updateMapUI() {
+            const map = document.getElementById('game-map');
+            const floor = ['elevator', 'hallway', 'room'].includes(gameState.currentLocation) ? 'thirteenth' : 'ground';
+            map.dataset.floor = floor;
+            document.getElementById('map-floor-label').textContent = floor === 'thirteenth' ? '十三层环廊' : '大堂一层';
+            document.querySelectorAll('[data-map-location]').forEach((node) => {
+                const location = node.dataset.mapLocation;
+                node.classList.toggle('is-visited', visitedLocations.has(location));
+                node.classList.toggle('is-current', gameState.currentLocation === location);
+            });
+        }
+
+        function toggleMap(forceOpen) {
+            const map = document.getElementById('game-map');
+            const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !map.classList.contains('is-open');
+            map.classList.toggle('is-open', shouldOpen);
+            map.setAttribute('aria-hidden', String(!shouldOpen));
+        }
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') toggleMap(false);
+            if (event.key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey && !event.altKey) toggleMap();
+        });
+
+
+        function updateLocationUI(location) {
+            gameState.currentLocation = location;
+            document.getElementById('location-name').textContent = locationNames[location] || '未知地点';
+            updateSceneColor(location);
+            visitedLocations.add(location);
+            updateMapUI();
+            updateStatusUI();
+        }
+
+        // ============================================================
+        //  故事节点（含优化、电梯动态反馈、新增电梯独行节点）
+        // ============================================================
+        const storyNodes = {
+            start: {
+                text: "你站在一座暗黑的建筑前，它看起来更像一座监狱而不是酒店。你手中握着一张邀请函，似乎是引导你来到这里的唯一理由。",
+                choices: [{ text: "阅读邀请函", next: "readInvitation" }],
+                location: "exterior",
+                effect: () => { addItem("invitation"); }
+            },
+            readInvitation: {
+                text: "你打开邀请函，上面写着：'欢迎您的光临。请尽情享受。' 奇怪的是，读完这些字后，邀请函突然在你手中化为灰烬。",
+                choices: [{ text: "拍拍手上的灰", next: "afterInvitation" }],
+                location: "exterior",
+                effect: () => {
+                    removeItem("invitation");
+                    gameState.hasInvitation = false;
+                    decreaseSanity(2);
+                }
+            },
+            afterInvitation: {
+                text: "你拍了拍手上的灰，环顾四周。这座建筑给人一种不祥的预感，但除了进入，似乎没有其他选择。",
+                choices: [{ text: "走近建筑物门口", next: "approachEntrance" }],
+                location: "exterior"
+            },
+            approachEntrance: {
+                text: "你走近建筑物门口。门口有一片遮阳的门廊。你注意门廊的其中一根柱子上系着一根绳子。",
+                choices: [
+                    { text: "不管绳子，向着酒店门口走去", next: "goToDoor" },
+                    { text: "顺着绳子走", next: "followRope" }
+                ],
+                location: "exterior"
+            },
+            followRope: {
+                text: "顺着绳子走离酒店，走到了浓雾附近。绳子断开了，散开的布条展示出这个绳子似乎是用别的布料捆扎而成。你望向四周，这里只有浓雾和远处的酒店，直觉告诉你还是不要继续前进了比较好。你又沿着绳子返回到了酒店门口。",
+                choices: [{ text: "进入酒店", next: "goToDoor" }],
+                location: "exterior",
+                effect: () => {
+                    gameState.followedRope = true;
+                    decreaseSanity(3);
+                }
+            },
+            goToDoor: {
+                text: "你走近酒店入口，发现有两种门可以进入。",
+                choices: [
+                    { text: "尝试旋转门", next: "revolvingDoor" },
+                    { text: "尝试推拉门", next: "slidingDoor" }
+                ],
+                location: "exterior"
+            },
+            revolvingDoor: {
+                text: "你走向酒店的旋转门，却发现它并不转。你想推动它，但它却像扎根在这里了一样。你退出了旋转门。",
+                choices: [{ text: "尝试推拉门", next: "slidingDoor" }],
+                location: "exterior"
+            },
+            slidingDoor: {
+                text: "你推开了酒店的推拉门，走了进去。这里聚集着一些人，大家都显得紧张不安，没有人说话。",
+                choices: [{ text: "观察人群", next: "observeCrowd" }],
+                location: "lobby",
+                effect: () => {
+                    gameState.currentLocation = "lobby";
+                    updateLocationUI("lobby");
+                    increaseSanity(8);
+                }
+            },
+            observeCrowd: {
+                text: function() {
+                    if (isCoupleRouteReady() && !gameState.coupleAppeared) {
+                        return "\u4f60\u56de\u5230\u5927\u5802\u65f6\uff0c\u90a3\u5bf9\u7537\u5973\u5df2\u7ecf\u8d77\u8eab\u3002\u5973\u5b50\u8f7b\u8f7b\u70b9\u5934\uff0c\u4f3c\u4e4e\u662f\u5728\u7b49\u4f60\u3002";
+                    }
+                    return "\u4f60\u89c2\u5bdf\u4e86\u4e00\u4e0b\u4eba\u7fa4\u3002\u5927\u591a\u6570\u90fd\u662f\u72ec\u8eab\u4e00\u4eba\uff0c\u4e5f\u6709\u4e09\u4e24\u6210\u7fa4\u62b1\u56e2\u7684\u3002\u6c14\u6c1b\u538b\u6291\u5f97\u8ba9\u4eba\u7a92\u606f\u3002";
+                },
+                choices: function() {
+                    if (isCoupleRouteReady() && !gameState.coupleAppeared) return [{ text: "\u89c2\u5bdf\u4ed6\u4eec", next: "coupleLeaving" }];
+                    return [
+                        { text: "\u8d70\u5411\u524d\u53f0", next: "frontDesk" },
+                        { text: "\u5411\u5de6\u8d70\u67e5\u770b\u7535\u68af", next: "leftSide" },
+                        { text: "\u5411\u53f3\u8d70\u67e5\u770b\u4f11\u606f\u533a", next: "rightSide" }
+                    ];
+                },
+                location: "lobby",
+                effect: () => { increaseSanity(5); }
+            },
+            frontDesk: {
+                text: "你走向前台。大家的视线聚焦在你身上，而你注意到前台没有人。只有一堆排列整齐的黑色房卡，在昏暗的灯光下泛着诡异的光泽。",
+                choices: [
+                    { text: "寻找并拿走自己的房卡", next: "takeKeycard" },
+                    { text: "暂时不拿，先看看其他地方", next: "frontDeskLeave" }
+                ],
+                location: "frontDesk",
+                effect: () => {
+                    gameState.exploredAreas.frontDesk = true;
+                    gameState.currentLocation = "frontDesk";
+                    updateLocationUI("frontDesk");
+                }
+            },
+            takeKeycard: {
+                text: "你找到了标有1301的房卡并拿了起来。似乎拿起的不是房卡，而是周围人的心。你能感受到更紧密更吃人的视线。你收起房卡，往后退了几步。",
+                choices: [
+                    { text: "向左走查看电梯", next: "leftSide" },
+                    { text: "向右走查看休息区", next: "rightSide" }
+                ],
+                location: "frontDesk",
+                effect: () => {
+                    addItem("keycard1301");
+                    gameState.exploredAreas.frontDesk = true;
+                    decreaseSanity(2);
+                }
+            },
+            frontDeskLeave: {
+                text: "你决定暂时不拿房卡，先看看其他地方。",
+                choices: [
+                    { text: "向左走查看电梯", next: "leftSide" },
+                    { text: "向右走查看休息区", next: "rightSide" }
+                ],
+                location: "lobby",
+                effect: () => {
+                    gameState.exploredAreas.frontDesk = true;
+                    gameState.currentLocation = "lobby";
+                    updateLocationUI("lobby");
+                    increaseSanity(3);
+                }
+            },
+            leftSide: {
+                text: "你向左走，看到一排电梯，灯光昏暗得几乎看不清按钮。电梯门上的指示灯显示需要房卡才能运行。旁边有一扇窗户，外面浓雾弥漫，似乎比之前更浓了。还有几个人站在附近低声交谈。",
+                choices: function() {
+                    let choices = [
+                        { text: "观察窗外", next: "observeWindowLeft" },
+                        { text: "试图和这边的人对话", next: "talkToPeopleLeft" }
+                    ];
+                    if (gameState.hasKeycard) {
+                        choices.unshift({ text: "使用房卡呼叫电梯", next: "callElevatorWithKeycard" });
+                    } else {
+                        choices.push({ text: "返回前台获取房卡", next: "frontDesk" });
+                    }
+                    choices.push({ text: "返回大堂", next: "observeCrowd" });
+                    return choices;
+                },
+                location: "leftSide",
+                effect: () => {
+                    gameState.exploredAreas.leftSide = true;
+                    gameState.currentLocation = "leftSide";
+                    updateLocationUI("leftSide");
+                }
+            },
+            talkToPeopleLeft: {
+                text: "你走近正在交谈的几个人，试图加入他们的对话。但他们注意到你的出现后立即变得安静，用警惕的眼神看着你，不再交谈。",
+                choices: function() {
+                    let choices = [
+                        { text: "观察窗外", next: "observeWindowLeft" },
+                        { text: "返回大堂", next: "observeCrowd" }
+                    ];
+                    if (gameState.hasKeycard) {
+                        choices.unshift({ text: "使用房卡呼叫电梯", next: "callElevatorWithKeycard" });
+                    } else {
+                        choices.push({ text: "返回前台获取房卡", next: "frontDesk" });
+                    }
+                    return choices;
+                },
+                location: "leftSide",
+                effect: () => { /* 移除折损 */ }
+            },
+            observeWindowLeft: {
+                text: "你走近窗户，试图看清外面的情况。浓雾比之前更加密集，几乎完全遮蔽了视线。你隐约觉得雾中有什么东西在移动，但无法确定那是什么。",
+                choices: function() {
+                    let choices = [{ text: "返回大堂", next: "observeCrowd" }];
+                    if (gameState.hasKeycard) {
+                        choices.unshift({ text: "使用房卡呼叫电梯", next: "callElevatorWithKeycard" });
+                    } else {
+                        choices.push({ text: "返回前台获取房卡", next: "frontDesk" });
+                    }
+                    return choices;
+                },
+                effect: () => { decreaseSanity(1); },
+                location: "leftSide"
+            },
+            // ========== 新的电梯交互（动态提示） ==========
+            callElevatorWithKeycard: {
+                text: function() {
+                    if (checkAllAreasExplored()) {
+                        return "你用1301房卡激活了电梯。电梯门缓缓打开，这次里面空无一人，也没有人阻止你。你深吸一口气，走进电梯，按下了13楼的按钮。电梯开始上升……";
+                    } else {
+                        let missing = [];
+                        if (!gameState.exploredAreas.frontDesk) missing.push("前台");
+                        if (!gameState.exploredAreas.leftSide) missing.push("左侧电梯区");
+                        if (!gameState.exploredAreas.rightSide) missing.push("右侧休息区");
+                        if (!gameState.observedCouple) missing.push("观察那对男女");
+                        if (!gameState.observedSculpture) missing.push("观察雕塑");
+                        return "你用房卡激活了电梯，但一个声音从身后传来：'不建议单独行动，这里不太安全。' 你转身看到之前那个中年男子，他摇了摇头说：'你还没准备好。先去把其他地方都看看吧，特别是那些……你还没注意到的细节。' 你意识到自己可能遗漏了某些区域（" + missing.join("、") + "）。";
+                    }
+                },
+                choices: function() {
+                    if (checkAllAreasExplored()) {
+                        return [
+                            { text: "进入电梯上楼", next: "elevatorAlone" }
+                        ];
+                    } else {
+                        return [
+                            { text: "返回大堂继续探索", next: "observeCrowd" }
+                        ];
+                    }
+                },
+                location: "leftSide",
+                effect: function() {
+                    // 如果全部探索，更新位置为电梯（但将由电梯节点处理）
+                }
+            },
+            // ========== 新增：独自乘坐电梯上楼 ==========
+            elevatorAlone: {
+                text: "\u7535\u68af\u7f13\u7f13\u4e0a\u5347\uff0c\u4f60\u72ec\u81ea\u4e00\u4eba\u7ad9\u5728\u72ed\u5c0f\u7684\u7a7a\u95f4\u91cc\u3002\u5230\u8fbe13\u697c\u65f6\uff0c\u95e8\u5916\u662f\u4e00\u6761\u5b89\u9759\u7684\u8d70\u5eca\u3002\u4f60\u8d70\u54111301\u623f\u95e8\uff0c\u8eab\u540e\u5374\u4f20\u6765\u53e6\u4e00\u90e8\u7535\u68af\u5230\u7ad9\u7684\u58f0\u97f3\u3002",
+                choices: [{ text: "\u56de\u5934\u67e5\u770b", next: "hallwayEncounter" }],
+                location: "elevator",
+                effect: () => { increaseSanity(5); }
+            },
+            hallwayEncounter: {
+                text: "\u53e6\u4e00\u90e8\u7535\u68af\u95e8\u7f13\u7f13\u6253\u5f00\uff0c\u6c99\u53d1\u4e0a\u7684\u90a3\u5bf9\u7537\u5973\u4ece\u91cc\u9762\u8d70\u4e86\u51fa\u6765\u3002\u4ed6\u4eec\u4e5f\u770b\u5230\u4e861301\u95e8\u53e3\u7684\u4f60\uff0c\u7136\u540e\u4e00\u540c\u671b\u5411\u7a7a\u8352\u7684\u95e8\u69db\u3002\u90a3\u5f20\u539f\u672c\u88ab\u5973\u5b50\u653e\u5728\u4e00\u697c\u7684\u623f\u5361\u6b63\u5728\u90a3\u91cc\u3002",
+                choices: [{ text: "\u4e0e\u4ed6\u4eec\u4e00\u540c\u62fe\u8d77\u623f\u5361", next: "pickupFallenKeycard" }],
+                location: "hallway"
+            },
+            // 继续原有节点
+            rightSide: {
+                text: "你向右走，看到一些陈旧的家具有置在这里。角落的沙发上坐着一男一女，他们警惕地看着你。旁边还有一些艺术品和油画。一扇窗户显示外面的雾气似乎更浓了。",
+                choices: [
+                    { text: "观察那对男女", next: "observeCouple" },
+                    { text: "观赏附近的油画", next: "viewPainting" },
+                    { text: "查看旁边的雕塑", next: "viewSculpture" },
+                    { text: "观察窗外", next: "observeWindowRight" },
+                    { text: "返回大堂", next: "observeCrowd" }
+                ],
+                location: "rightSide",
+                effect: () => {
+                    gameState.exploredAreas.rightSide = true;
+                    gameState.currentLocation = "rightSide";
+                    updateLocationUI("rightSide");
+                }
+            },
+            observeWindowRight: {
+                text: "你走近窗户，外面的雾气浓得几乎像是实体。你感觉雾气似乎在慢慢向建筑物渗透，一种不安的感觉涌上心头。",
+                choices: [
+                    { text: "观察那对男女", next: "observeCouple" },
+                    { text: "观赏附近的油画", next: "viewPainting" },
+                    { text: "查看旁边的雕塑", next: "viewSculpture" },
+                    { text: "返回大堂", next: "observeCrowd" }
+                ],
+                effect: () => { decreaseSanity(1); },
+                location: "rightSide"
+            },
+            observeCouple: {
+                text: function() {
+                    if (gameState.hasKeycard && !gameState.talkedToCouple) {
+                        return "\u4f60\u62ff\u51fa1301\u623f\u5361\u65f6\uff0c\u7537\u5b50\u7684\u76ee\u5149\u7ec8\u4e8e\u4ece\u4f60\u8eab\u4e0a\u79fb\u5f00\u3002\u5973\u5b50\u770b\u4e86\u4e00\u773c\u5f00\u5f80\u7535\u68af\u7684\u65b9\u5411\uff0c\u4f3c\u4e4e\u613f\u610f\u8bf4\u70b9\u4ec0\u4e48\u3002";
+                    }
+                    return "\u4f60\u89c2\u5bdf\u7740\u90a3\u5bf9\u7537\u5973\u3002\u4ed6\u4eec\u4f3c\u4e4e\u4e5f\u5728\u89c2\u5bdf\u7740\u5927\u5802\u91cc\u7684\u60c5\u51b5\uff0c\u4f46\u5f53\u4f60\u8bd5\u56fe\u9760\u8fd1\u65f6\uff0c\u7537\u5b50\u7528\u51b7\u6f20\u7684\u773c\u795e\u963b\u6b62\u4e86\u4f60\u3002";
+                },
+                choices: function() {
+                    const choices = [
+                        { text: "\u7ee7\u7eed\u89c2\u5bdf", next: "continueObservingCouple" },
+                        { text: "\u53bb\u770b\u6cb9\u753b", next: "viewPainting" },
+                        { text: "\u67e5\u770b\u65c1\u8fb9\u7684\u96d5\u5851", next: "viewSculpture" },
+                        { text: "\u89c2\u5bdf\u7a97\u5916", next: "observeWindowRight" },
+                        { text: "\u8fd4\u56de\u5927\u5802", next: "observeCrowd" }
+                    ];
+                    if (gameState.hasKeycard && !gameState.talkedToCouple) choices.unshift({ text: "\u51fa\u793a1301\u623f\u5361\uff0c\u5c1d\u8bd5\u4ea4\u8c08", next: "talkToCouple" });
+                    return choices;
+                },
+                location: "rightSide",
+                effect: () => { gameState.observedCouple = true; }
+            },
+            talkToCouple: {
+                text: "\u7537\u5b50\u8f7b\u8f7b\u53e9\u4e86\u53e9\u623f\u5361\uff0c\u58f0\u97f3\u4f4e\u5f97\u51e0\u4e4e\u542c\u4e0d\u89c1\uff1a\u201c1301\u7684\u4eba\u7ec8\u4e8e\u5230\u4e86\u3002\u4e0d\u8981\u72ec\u81ea\u8fdb\u7535\u68af\u3002\u201d\u5973\u5b50\u628a\u4e00\u5f20\u623f\u5361\u653e\u5728\u6c99\u53d1\u8fb9\uff0c\u671d\u524d\u53f0\u65b9\u5411\u770b\u4e86\u4e00\u773c\u3002",
+                choices: [{ text: "\u9000\u56de\u5927\u5802", next: "observeCrowd" }],
+                location: "rightSide",
+                effect: () => { gameState.talkedToCouple = true; }
+            },
+            continueObservingCouple: {
+                text: "你继续观察了一会儿，但那对男女似乎察觉到了你的注视，变得更加警惕。女子微微摇头，示意你不要接近。",
+                choices: [
+                    { text: "去看油画", next: "viewPainting" },
+                    { text: "查看旁边的雕塑", next: "viewSculpture" },
+                    { text: "观察窗外", next: "observeWindowRight" },
+                    { text: "返回大堂", next: "observeCrowd" }
+                ],
+                location: "rightSide"
+            },
+            viewPainting: {
+                text: "你走近一幅巨大的油画。画中描绘着一个模糊的人影站在雾中，奇怪的是，人影似乎在微微移动。你忍不住想伸手触摸。",
+                choices: [
+                    { text: "伸手触摸油画", next: "touchPainting" },
+                    { text: "继续观察", next: "observePainting" },
+                    { text: "离开", next: "rightSide" }
+                ],
+                effect: () => { decreaseSanity(2); },
+                location: "rightSide"
+            },
+            touchPainting: {
+                text: "当你正要伸手触摸油画时，一个年轻女子的声音从身后传来：'不可以碰。' 你转身看到一个面色苍白的年轻女子站在不远处。",
+                choices: [{ text: "询问原因", next: "askWhyNotTouch" }],
+                effect: () => { decreaseSanity(5); },
+                location: "rightSide"
+            },
+            askWhyNotTouch: {
+                text: "你问：'为什么不能碰？' 年轻女子淡淡地说：'我只是也想看看这幅画。' 她的眼神空洞，说完便转身离开了。",
+                choices: [
+                    { text: "继续观察油画", next: "observePainting" },
+                    { text: "返回休息区", next: "rightSide" }
+                ],
+                effect: () => { gameState.talkedToYoungWoman = true; },
+                location: "rightSide"
+            },
+            observePainting: {
+                text: "你仔细观察油画，画中的人影似乎又在移动，但当你眨眨眼，它又恢复了静止。一种不安的感觉涌上心头。",
+                choices: [
+                    { text: "查看旁边的雕塑", next: "viewSculpture" },
+                    { text: "观察窗外", next: "observeWindowRight" },
+                    { text: "返回休息区", next: "rightSide" }
+                ],
+                effect: () => { decreaseSanity(1); },
+                location: "rightSide"
+            },
+            viewSculpture: {
+                text: "你转向旁边的雕塑。这是一个抽象的作品，扭曲的形状和尖锐的角度让你感到不适。你看不懂这种艺术品，但它散发出的气息让人不安。",
+                choices: [
+                    { text: "快速离开", next: "leaveSculpture" },
+                    { text: "勉强继续观察", next: "continueSculpture" }
+                ],
+                effect: () => {
+                    decreaseSanity(4);
+                    gameState.observedSculpture = true;
+                },
+                location: "rightSide"
+            },
+            continueSculpture: {
+                text: "你强迫自己继续观察雕塑，但那种不适感越来越强烈。雕塑的扭曲形状似乎在暗示着什么可怕的东西。",
+                choices: [{ text: "立即离开", next: "leaveSculpture" }],
+                effect: () => { decreaseSanity(2); },
+                location: "rightSide"
+            },
+            leaveSculpture: {
+                text: "你迅速离开了雕塑，那种令人不安的感觉依然萦绕在心头。",
+                choices: [
+                    { text: "去看油画", next: "viewPainting" },
+                    { text: "观察那对男女", next: "observeCouple" },
+                    { text: "观察窗外", next: "observeWindowRight" },
+                    { text: "返回大堂", next: "observeCrowd" }
+                ],
+                location: "rightSide",
+                effect: () => { increaseSanity(2); }
+            },
+            coupleLeaving: {
+                text: "\u6c99\u53d1\u4e0a\u7684\u90a3\u5bf9\u7537\u5973\u7ad9\u8d77\u8eab\u3002\u4ed6\u4eec\u8d70\u8fc7\u4f60\u8eab\u8fb9\u65f6\uff0c\u5973\u5b50\u5c06\u4e00\u5f201302\u623f\u5361\u5e73\u653e\u5728\u5927\u5802\u7684\u5730\u6bef\u4e0a\u3002\u5979\u6ca1\u6709\u56de\u5934\uff0c\u4e24\u4eba\u5f84\u76f4\u8d70\u5411\u7535\u68af\u3002",
+                choices: [{ text: "\u8ddf\u968f\u4ed6\u4eec\u524d\u5f80\u7535\u68af", next: "followToElevator" }],
+                location: "lobby",
+                effect: () => { gameState.coupleAppeared = true; }
+            },
+            followToElevator: {
+                text: "\u4f60\u8ddf\u968f\u90a3\u5bf9\u7537\u5973\u8d70\u5411\u7535\u68af\u3002\u90a3\u5f201302\u623f\u5361\u4f9d\u7136\u7559\u5728\u5927\u5802\u5730\u6bef\u4e0a\uff0c\u4f46\u5973\u5b50\u4f3c\u4e4e\u5bf9\u6b64\u6beb\u4e0d\u5728\u610f\u3002\u7537\u5b50\u5728\u7535\u68af\u95e8\u524d\u7b49\u4e86\u7247\u523b\uff0c\u50cf\u662f\u786e\u8ba4\u4f60\u4f1a\u8ddf\u4e0a\u6765\u3002",
+                choices: [{ text: "\u4e00\u8d77\u8fdb\u5165\u7535\u68af", next: "enterElevatorWithCouple" }],
+                location: "lobby"
+            },
+            enterElevatorWithCouple: {
+                text: "\u4f60\u4eec\u4e09\u4eba\u4e00\u8d77\u8fdb\u5165\u7535\u68af\u3002\u7537\u5b50\u7528\u623f\u5361\u6fc0\u6d3b\u7535\u68af\uff0c\u6309\u4e0b13\u697c\u6309\u94ae\u3002\u4e0a\u5347\u65f6\u6ca1\u6709\u4eba\u8bf4\u8bdd\uff0c\u4f60\u5374\u4e0d\u65f6\u60f3\u8d77\u90a3\u5f20\u7559\u5728\u4e00\u697c\u5730\u6bef\u4e0a\u76841302\u623f\u5361\u3002",
+                choices: [{ text: "\u7b49\u7535\u68af\u5230\u7ad9", next: "pickupFallenKeycard" }],
+                location: "elevator",
+                effect: () => { increaseSanity(5); }
+            },
+            pickupFallenKeycard: {
+                text: "\u7535\u68af\u95e8\u6253\u5f00\u540e\uff0c\u4e09\u4eba\u90fd\u505c\u4f4f\u4e86\u3002\u90a3\u5f20\u672c\u8be5\u7559\u5728\u4e00\u697c\u76841302\u623f\u5361\uff0c\u6b63\u5e73\u653e\u5728\u5341\u4e09\u697c\u7684\u95e8\u69db\u5916\u3002\u5973\u5b50\u7684\u8138\u8272\u66f4\u767d\u4e86\uff0c\u800c\u7537\u5b50\u53ea\u662f\u8bf4\uff1a\u201c\u5b83\u6bd4\u6211\u4eec\u5148\u5230\u3002\u201d",
+                choices: [{ text: "\u62fe\u8d77\u90a3\u5f20\u623f\u5361", next: "findRoom1301" }],
+                location: "hallway",
+                effect: () => { addItem("keycard1302"); }
+            },
+            findRoom1301: {
+                text: "你在昏暗的走廊里找到了1301房间。用手中的房卡打开门后，你进入了一个看起来普通却令人不安的酒店房间。窗外的浓雾似乎更近了...",
+                choices: [{ text: "开始第一夜", next: "firstNight" }],
+                location: "room",
+                effect: () => {
+                    increaseSanity(15);
+                    gameState.currentLocation = "room";
+                    updateLocationUI("room");
+                }
+            },
+            firstNight: {
+                text: "你关上房门，靠在门上松了一口气。房间看起来普通，但窗外的浓雾让你感到不安。你决定检查一下房间，准备度过这第一个夜晚...",
+                choices: [
+                    { text: "检查床底", next: "checkUnderBed" },
+                    { text: "查看浴室", next: "checkBathroom" },
+                    { text: "锁好门窗休息", next: "lockAndRest" }
+                ],
+                location: "room"
+            },
+            checkUnderBed: {
+                text: "你蹲下身子，小心翼翼地查看床底。那里空空如也，只有一些灰尘。但床底似乎散发着一股奇怪的气味。",
+                choices: [
+                    { text: "查看浴室", next: "checkBathroom" },
+                    { text: "锁好门窗休息", next: "lockAndRest" }
+                ],
+                location: "room",
+                effect: () => { decreaseSanity(1); }
+            },
+            checkBathroom: {
+                text: "你走进浴室，里面很干净。但镜子里的倒影似乎比你的动作慢了一拍。你定睛一看，又恢复了正常。",
+                choices: [
+                    { text: "检查床底", next: "checkUnderBed" },
+                    { text: "锁好门窗休息", next: "lockAndRest" }
+                ],
+                location: "room",
+                effect: () => { decreaseSanity(2); }
+            },
+            // ========== 睡眠系统 ==========
+            lockAndRest: {
+                text: "你锁好了门窗，躺在床上。疲惫感涌上来，但外面偶尔传来的声响让你无法完全放松。你决定...",
+                choices: [
+                    { text: "浅睡两小时（恢复10理智）", next: "lightSleep" },
+                    { text: "深度睡眠到天亮（恢复30理智）", next: "deepSleep" },
+                    { text: "干脆不睡，检查房间（不恢复）", next: "checkRoomAgain" }
+                ],
+                location: "room"
+            },
+            lightSleep: {
+                text: "你断断续续地睡了两个小时。虽然不够，但至少让你恢复了一些精神。",
+                choices: [{ text: "继续休息", next: "deepSleep" }],
+                location: "room",
+                effect: () => { increaseSanity(10); }
+            },
+            deepSleep: {
+                text: "你终于沉沉睡去。醒来时，天已经蒙蒙亮。精神恢复了大半。",
+                choices: [{ text: "迎接新的一天", next: "start", reset: true }],
+                location: "room",
+                effect: () => { increaseSanity(30); }
+            },
+            checkRoomAgain: {
+                text: "你起身检查了房间的每个角落。什么也没有发现，但至少让你安心了一些。",
+                choices: [{ text: "尝试睡觉", next: "deepSleep" }],
+                location: "room",
+                effect: () => { increaseSanity(5); }
+            }
+        };
+
+        // ============================================================
+        //  渲染引擎
+        // ============================================================
+        let currentNode = "start";
+
+        function applyNodeEffect(nodeId, node) {
+            if (!node.effect || appliedNodeEffects.has(nodeId)) return;
+            appliedNodeEffects.add(nodeId);
+            node.effect();
+        }
+
+        function updateUI() {
+            const node = storyNodes[currentNode];
+            if (!node) {
+                document.getElementById('story-text').textContent = "故事节点丢失。";
+                return;
+            }
+
+            let text = typeof node.text === 'function' ? node.text() : node.text;
+            const storyEl = document.getElementById('story-text');
+            storyEl.textContent = text;
+            storyEl.className = 'reveal';
+            setTimeout(() => { storyEl.className = ''; }, 600);
+
+            let choices = typeof node.choices === 'function' ? node.choices() : node.choices;
+            const container = document.getElementById('choices');
+            container.innerHTML = '';
+            if (choices) {
+                choices.forEach(choice => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.textContent = choice.text;
+                    btn.onclick = () => {
+                        if (!choice.next || !storyNodes[choice.next]) return;
+                        if (choice.reset) resetGame();
+                        currentNode = choice.next;
+                        updateUI();
+                    };
+                    container.appendChild(btn);
+                });
+            }
+
+            if (node.location) {
+                gameState.currentLocation = node.location;
+                updateLocationUI(node.location);
+            }
+            applyNodeEffect(currentNode, node);
+        }
+
+        // ============================================================
+        //  启动
+        // ============================================================
+        updateUI();
+        updateStatusUI();
+        updateInventoryUI();
+        updateProgressUI();
+    </script>
+</body>
+</html>
